@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL Screenshot API Tester</title>
+    <!-- Load Tailwind CSS for quick styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Optional: Add smooth transitions */
+        .transition-all { transition: all 0.3s ease; }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+
+        // Configuration
+        const API_ENDPOINT = 'http://localhost:8080/api/screenshot'; 
+
+        /**
+         * Handles the API call, processes the binary image response, and displays it.
+         */
+        async function runScreenshotTest() {
+            const urlInput = document.getElementById('urlInput');
+            const resultDiv = document.getElementById('result');
+            const statusText = document.getElementById('statusText');
+            const runButton = document.getElementById('runButton');
+            const targetUrl = urlInput.value.trim();
+
+            // Reset state
+            resultDiv.innerHTML = '';
+            statusText.textContent = '';
+            runButton.disabled = true;
+            runButton.classList.add('opacity-50', 'cursor-not-allowed');
+
+            if (!targetUrl.match(/^https?:\/\//i)) {
+                alert('Please enter a valid URL starting with http:// or https://');
+                runButton.disabled = false;
+                runButton.classList.remove('opacity-50', 'cursor-not-allowed');
+                return;
+            }
+
+            statusText.innerHTML = '<span class="text-indigo-500">Processing... Launching headless browser...</span>';
+            console.log(`Sending POST request to ${API_ENDPOINT} for URL: ${targetUrl}`);
+
+            try {
+                const response = await fetch(API_ENDPOINT, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ url: targetUrl }),
+                });
+
+                if (!response.ok) {
+                    // If the response is not 200 OK, try to read an error message
+                    const errorText = await response.text();
+                    throw new Error(`API Error ${response.status}: ${errorText.substring(0, 100)}...`);
+                }
+
+                // 1. Read the raw binary response as a Blob
+                const imageBlob = await response.blob();
+                
+                // 2. Create a local object URL for the Blob
+                const imageUrl = URL.createObjectURL(imageBlob);
+
+                // 3. Display the image
+                const img = document.createElement('img');
+                img.src = imageUrl;
+                img.alt = `Screenshot of ${targetUrl}`;
+                img.classList.add('w-full', 'max-w-full', 'h-auto', 'rounded-lg', 'shadow-2xl', 'border', 'border-gray-200');
+
+                // 4. Update the UI
+                resultDiv.appendChild(img);
+                statusText.innerHTML = `<span class="text-green-600">✅ Success! Screenshot captured and displayed.</span>`;
+                console.log('Successfully captured screenshot and displayed image.');
+
+            } catch (error) {
+                // Handle any network or API errors
+                statusText.innerHTML = `<span class="text-red-500">❌ Failed: ${error.message}</span>`;
+                console.error('Test failed:', error);
+            } finally {
+                runButton.disabled = false;
+                runButton.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 md:p-8 font-sans">
+
+    <div class="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-xl shadow-2xl space-y-8">
+        
+        <h1 class="text-3xl md:text-4xl font-extrabold text-teal-700 border-b pb-4">
+            Core API Validation Client
+        </h1>
+        
+        <div class="space-y-4">
+            <p class="text-gray-600">
+                This client directly calls your Dockerized Node.js API running at 
+                <code class="bg-gray-100 p-1 rounded font-mono text-sm">http://localhost:8080/api/screenshot</code>.
+            </p>
+            <label for="urlInput" class="block text-sm font-medium text-gray-700">Enter Target URL (e.g., https://www.github.com)</label>
+            <input 
+                type="url" 
+                id="urlInput" 
+                value="https://www.wikipedia.org" 
+                placeholder="Enter URL starting with http:// or https://"
+                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 shadow-sm transition-all"
+            >
+            <button 
+                id="runButton" 
+                onclick="runScreenshotTest()"
+                class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg shadow-md hover:shadow-lg transition-all"
+            >
+                🚀 Run API Test & Get Screenshot
+            </button>
+            <p id="statusText" class="text-center font-medium h-6"></p>
+        </div>
+
+        <div id="result" class="space-y-4 pt-6 border-t border-gray-100">
+            <h2 class="text-xl font-semibold text-gray-800">API Response Preview:</h2>
+            <!-- Screenshot image will be loaded here -->
+            <div class="bg-gray-200 p-4 text-center text-gray-500 rounded-lg">
+                The captured screenshot (PNG) will appear here after a successful test.
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>
